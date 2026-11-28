@@ -130,7 +130,7 @@ fr();
 var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})},{threshold:.12});
 document.querySelectorAll('.rv').forEach(function(e){io.observe(e)});
 // asistente
-var log=$('log'),qi=$('q'),orb=$('orb'),est=$('est'),voz=true,busy=false,rec=null;
+var log=$('log'),qi=$('q'),orb=$('orb'),est=$('est'),voz=true,busy=false,rec=null,got=false,errmsg='';
 function estado(c,t){orb.className=c;est.textContent=t}
 var KB=[
  [/secuestr|hijo|mam[aá]|familiar|no cuelgu/,'Probablemente es un falso secuestro. Cuelga, llama directamente a tu familiar por su número y avisa a la Policía al 105. No deposites dinero ni des datos. Guarda el número que te llamó.'],
@@ -164,11 +164,11 @@ orb.onclick=function(){
  if(!SR){est.textContent='Tu navegador no admite voz. Usa Chrome o Edge, o escribe tu pregunta.';return}
  if(rec){rec.stop();return}
  if(window.speechSynthesis)speechSynthesis.cancel();
- rec=new SR();rec.lang='es-PE';rec.interimResults=false;
- rec.onstart=function(){estado('listen','Te escucho…')};
- rec.onresult=function(e){preguntar(e.results[0][0].transcript)};
- rec.onerror=function(e){est.textContent=e.error==='not-allowed'?'Permite el micrófono para hablar con el asistente.':'No te escuché bien. Intenta de nuevo.'};
- rec.onend=function(){rec=null;if(!busy&&orb.className==='listen')estado('','Toca el orbe y habla')};
+ rec=new SR();rec.lang='es-PE';rec.interimResults=true;
+ rec.onstart=function(){got=false;errmsg='';estado('listen','Te escucho… habla ahora')};
+ rec.onresult=function(e){var r=e.results[e.results.length-1],t=r[0].transcript;if(r.isFinal){got=true;preguntar(t)}else est.textContent='Escuchando: «'+t+'»'};
+ rec.onerror=function(e){errmsg=e.error==='not-allowed'||e.error==='service-not-allowed'?'Permite el micrófono para hablar con el asistente.':e.error==='no-speech'?'No escuché nada. Acércate al micrófono y toca el orbe de nuevo.':e.error==='network'?'No hay conexión para reconocer la voz.':e.error==='audio-capture'?'No se encontró un micrófono.':'No te escuché bien. Intenta de nuevo.'};
+ rec.onend=function(){rec=null;if(!got){estado('',errmsg||'No te escuché. Toca el orbe e intenta de nuevo.')}};
  try{rec.start()}catch(e){rec=null}};
 add('Hola, soy el asistente de Escudo Perú. Pregúntame con tu voz o escribiendo cómo prevenir una extorsión o qué hacer si te amenazan.','ia');
 })();
