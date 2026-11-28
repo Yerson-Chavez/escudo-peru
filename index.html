@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Escudo Perú VR – Simulador anti-extorsión</title>
+<style>
+html,body{margin:0;height:100%;background:#12100f;overflow:hidden;font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#fff}
+canvas{display:block;touch-action:none}
+#ui{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 12px) 14px 0;display:flex;gap:10px;align-items:center;justify-content:space-between;pointer-events:none}
+#ui h1{font-size:1.05rem;margin:0;text-shadow:0 1px 4px #000}
+#vr{pointer-events:auto;border:0;border-radius:10px;padding:10px 16px;background:#c8102e;color:#fff;font:600 1rem system-ui;cursor:pointer}
+#vr:disabled{background:#444;cursor:default}
+#hint{position:fixed;left:0;right:0;bottom:0;padding:0 14px calc(env(safe-area-inset-bottom,0px) + 10px);text-align:center;font-size:.85rem;color:#d8cfcf;text-shadow:0 1px 4px #000;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="ui"><h1>🛡️ Escudo Perú VR</h1><button id="vr" disabled>Comprobando VR…</button></div>
+<div id="hint">Arrastra para mirar alrededor · toca o haz clic en una opción · en visor VR apunta con el control y presiona el gatillo</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var S=[
+{t:'📞 Llamada',q:'Un número desconocido te llama: «Tenemos a tu hijo. Deposita S/ 3,000 ahora o le haremos daño. No cuelgues».',o:[
+ ['Depositar rápido para que no le pase nada',0,'Pagar bajo presión es lo que buscan. Suele ser un falso secuestro y seguirán pidiendo más.'],
+ ['Colgar, llamar a mi hijo y a mis familiares, y avisar a la PNP (105)',1,'Correcto. Verificar por otra vía rompe la presión. Guarda el número y denuncia.'],
+ ['Seguir hablando y dar mi dirección para «arreglarlo»',0,'Nunca des datos personales. Los extorsionadores usan esa información para amenazarte.']]},
+{t:'💬 SMS del «banco»',q:'Recibes: «Tu cuenta será bloqueada hoy. Ingresa a este enlace y envía el código que te llegará por SMS».',o:[
+ ['Entrar al enlace para evitar el bloqueo',0,'Es phishing. El enlace imita al banco para robar tus datos.'],
+ ['Responder con el código para verificar',0,'Jamás compartas códigos. Con él pueden entrar a tu cuenta.'],
+ ['Ignorar el mensaje y llamar al número oficial del banco',1,'Correcto. Un banco real no pide códigos por SMS ni por enlaces.']]},
+{t:'🏪 Cobro de «cupos»',q:'Tienes un negocio. Por WhatsApp te llega la foto de tu local: «Paga S/ 500 semanales por protección o te quemamos todo».',o:[
+ ['Guardar capturas, no responder, denunciar y avisar a otros comerciantes',1,'Correcto. Las pruebas ayudan a la investigación y el gremio protege a todos.'],
+ ['Pagar la primera semana para tener tranquilidad',0,'Pagar casi siempre aumenta el monto y la frecuencia de las exigencias.'],
+ ['Responder con insultos y amenazas',0,'Responder al agresor te expone y puede empeorar la situación.']]},
+{t:'✈️ Falso secuestro',q:'Estás de viaje. Tu mamá te escribe llorando: la llamaron diciendo que te secuestraron y piden dinero.',o:[
+ ['Decirle que pague mientras me ubico',0,'No pagues. Primero hay que confirmar que estás bien.'],
+ ['Ignorar el mensaje y seguir con mi viaje',0,'Debes actuar rápido: tu familia está bajo presión emocional.'],
+ ['Llamarla, decirle que estoy bien, que cuelgue y denunciar con la PNP',1,'Correcto. Confirmar tu estado y cortar la llamada desactiva la extorsión.']]}
+];
+var W=1024,H=640,cv=document.createElement('canvas');cv.width=W;cv.height=H;var g=cv.getContext('2d');
+var tex=new THREE.CanvasTexture(cv),i=0,ph='q',pick=-1,score=0,rects=[];
+function wrap(t,x,y,mw,lh){var w=t.split(' '),l='';for(var k=0;k<w.length;k++){var tt=l?l+' '+w[k]:w[k];if(g.measureText(tt).width>mw&&l){g.fillText(l,x,y);y+=lh;l=w[k]}else l=tt}g.fillText(l,x,y);return y+lh}
+function btn(label,y,h,col){rects.push({y:y,h:h});g.fillStyle=col;g.beginPath();g.roundRect?g.roundRect(40,y,W-80,h,16):g.rect(40,y,W-80,h);g.fill();g.fillStyle='#fff';g.font='600 27px sans-serif';wrap(label,60,y+36,W-120,32)}
+function draw(){
+ rects=[];g.fillStyle='#1d1717';g.fillRect(0,0,W,H);g.fillStyle='#c8102e';g.fillRect(0,0,W,12);
+ g.fillStyle='#fff';
+ if(ph==='end'){
+  g.font='700 40px sans-serif';g.fillText('Simulación terminada',40,80);
+  g.font='34px sans-serif';g.fillText('Aciertos: '+score+' de '+S.length,40,140);
+  g.font='28px sans-serif';var m=score===S.length?'¡Excelente! Verificas, no pagas y denuncias.':'Repasa: verifica por otra vía, no compartas códigos ni pagues, guarda pruebas y llama a la PNP (105).';
+  wrap(m,40,200,W-80,38);btn('Reiniciar simulación',480,90,'#c8102e');return}
+ g.font='700 30px sans-serif';g.fillStyle='#ef9aa6';g.fillText(S[i].t+'  ·  '+(i+1)+'/'+S.length,40,64);
+ g.fillStyle='#fff';g.font='30px sans-serif';
+ if(ph==='q'){wrap(S[i].q,40,115,W-80,40);
+  var y=300;S[i].o.forEach(function(o){btn(o[0],y,96,'#3b2d2d');y+=106})}
+ else{var o=S[i].o[pick];g.font='700 36px sans-serif';g.fillStyle=o[1]?'#4fcf8c':'#ff6b7d';g.fillText(o[1]?'✔ Buena decisión':'✘ Cuidado',40,120);
+  g.fillStyle='#fff';g.font='30px sans-serif';wrap(o[2],40,185,W-80,42);
+  btn(i<S.length-1?'Siguiente escenario →':'Ver resultado',480,90,'#c8102e')}
+ tex.needsUpdate=true}
+function press(k){
+ if(ph==='q'){pick=k;if(S[i].o[k][1])score++;ph='fb'}
+ else if(ph==='fb'){if(i<S.length-1){i++;ph='q'}else ph='end'}
+ else{i=0;score=0;ph='q'}
+ draw()}
+// escena
+var renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight);renderer.xr.enabled=true;document.body.appendChild(renderer.domElement);
+var scene=new THREE.Scene();scene.background=new THREE.Color(0x12100f);
+var cam=new THREE.PerspectiveCamera(70,innerWidth/innerHeight,.05,50);cam.rotation.order='YXZ';cam.position.set(0,1.6,0);
+var rig=new THREE.Group();rig.add(cam);scene.add(rig);
+scene.add(new THREE.HemisphereLight(0xffffff,0x444444,.9));var pl=new THREE.PointLight(0xffd9b0,.8,12);pl.position.set(0,3,0);scene.add(pl);
+var room=new THREE.Mesh(new THREE.BoxGeometry(8,3.4,8),new THREE.MeshStandardMaterial({color:0x4a3b36,side:THREE.BackSide}));room.position.y=1.7;scene.add(room);
+var fl=new THREE.Mesh(new THREE.PlaneGeometry(8,8),new THREE.MeshStandardMaterial({color:0x2a2321}));fl.rotation.x=-Math.PI/2;scene.add(fl);
+var tb=new THREE.Mesh(new THREE.BoxGeometry(1.6,.08,.8),new THREE.MeshStandardMaterial({color:0x7a5a40}));tb.position.set(0,.75,-1.3);scene.add(tb);
+var ph3=new THREE.Mesh(new THREE.BoxGeometry(.09,.02,.18),new THREE.MeshStandardMaterial({color:0x111111,emissive:0xc8102e,emissiveIntensity:1}));ph3.position.set(.3,.8,-1.2);scene.add(ph3);
+var panel=new THREE.Mesh(new THREE.PlaneGeometry(2.56,1.6),new THREE.MeshBasicMaterial({map:tex}));panel.position.set(0,1.75,-2.2);scene.add(panel);
+draw();
+// interacción
+var ray=new THREE.Raycaster(),tm=new THREE.Matrix4();
+function hit(){var h=ray.intersectObject(panel)[0];if(!h||!h.uv)return;var y=(1-h.uv.y)*H;for(var k=0;k<rects.length;k++){if(y>=rects[k].y&&y<=rects[k].y+rects[k].h){press(ph==='q'?k:0);return}}}
+for(var c=0;c<2;c++){(function(){var ct=renderer.xr.getController(c);
+ var ln=new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(0,0,-3)]),new THREE.LineBasicMaterial({color:0xffffff}));ct.add(ln);rig.add(ct);
+ ct.addEventListener('select',function(){tm.identity().extractRotation(ct.matrixWorld);ray.ray.origin.setFromMatrixPosition(ct.matrixWorld);ray.ray.direction.set(0,0,-1).applyMatrix4(tm);hit()})})()}
+var yaw=0,pt=0,dn=null,mv=0,el=renderer.domElement;
+el.addEventListener('pointerdown',function(e){dn={x:e.clientX,y:e.clientY};mv=0});
+el.addEventListener('pointermove',function(e){if(!dn||renderer.xr.isPresenting)return;var dx=e.clientX-dn.x,dy=e.clientY-dn.y;mv+=Math.abs(dx)+Math.abs(dy);dn={x:e.clientX,y:e.clientY};yaw-=dx*.004;pt=Math.max(-1,Math.min(1,pt-dy*.004));cam.rotation.set(pt,yaw,0)});
+el.addEventListener('pointerup',function(e){if(dn&&mv<6&&!renderer.xr.isPresenting){var p=new THREE.Vector2(e.clientX/innerWidth*2-1,-(e.clientY/innerHeight)*2+1);ray.setFromCamera(p,cam);hit()}dn=null});
+addEventListener('resize',function(){cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+renderer.setAnimationLoop(function(t){ph3.material.emissiveIntensity=.6+.4*Math.sin(t/180);renderer.render(scene,cam)});
+// botón VR
+var b=document.getElementById('vr');
+if(navigator.xr&&navigator.xr.isSessionSupported){navigator.xr.isSessionSupported('immersive-vr').then(function(ok){
+ if(!ok){b.textContent='VR no disponible';return}
+ b.disabled=false;b.textContent='Entrar en VR';
+ b.onclick=function(){navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']}).then(function(s){renderer.xr.setReferenceSpaceType('local-floor');return renderer.xr.setSession(s)}).catch(function(){b.textContent='No se pudo iniciar VR'})}
+}).catch(function(){b.textContent='VR no disponible'})}else{b.textContent='VR no disponible'}
+})();
+</script>
+</body>
+</html>
